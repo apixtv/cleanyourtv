@@ -15,6 +15,9 @@ android {
         targetSdk 34
         versionCode 15
         versionName '3.6'
+        // This sideload build targets Arabic TVs. Keep base English + Arabic in the APK;
+        // every other source translation stays in Git but is excluded to respect the 576 KB budget.
+        resConfigs 'ar'
     }
 
     buildTypes {
