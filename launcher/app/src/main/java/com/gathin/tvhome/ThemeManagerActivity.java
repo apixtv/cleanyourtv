@@ -20,6 +20,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -248,7 +249,13 @@ public class ThemeManagerActivity extends Activity {
         }
 
         EditText editor = new EditText(this);
-        editor.setText(config.toString(2));
+        String formatted;
+        try {
+            formatted = config.toString(2);
+        } catch (JSONException e) {
+            formatted = config.toString();
+        }
+        editor.setText(formatted);
         editor.setTextSize(14);
         editor.setTypeface(Typeface.MONOSPACE);
         editor.setGravity(Gravity.TOP | Gravity.LEFT);
