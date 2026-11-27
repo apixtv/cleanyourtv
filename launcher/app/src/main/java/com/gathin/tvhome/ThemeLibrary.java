@@ -1,333 +1,48 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
-import android.os.Environment;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.UUID;
 
 /**
- * Private, multi-theme library. Installed themes live in filesDir/themes; only the selected theme is
- * copied to Config.dir(), where the existing Config loader and wallpaper renderer continue to read it.
+ * Only the built-in Default reset remains on-device.
+ * Custom themes will be streamed from the APiX catalogue into one replaceable slot.
  */
 final class ThemeLibrary {
     private static final String PREFS = "theme_library";
     private static final String ACTIVE = "active_theme";
 
-    static final class ThemeInfo {
-        final String id;
-        final String title;
-        final boolean active;
-
-        ThemeInfo(String id, String title, boolean active) {
-            this.id = id;
-            this.title = title;
-            this.active = active;
-        }
-    }
-
     private ThemeLibrary() {}
-
-    private static File root(Context context) {
-        return new File(context.getFilesDir(), "themes");
-    }
-
-    static String activeId(Context context) {
-        String id = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ACTIVE, null);
-        if (id == null) return null;
-        File activeDirectory = Config.dir(context);
-        if (activeDirectory == null || !Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) return id;
-        File libraryConfig = new File(new File(root(context), id), Config.FILE_NAME);
-        File activeConfig = new File(activeDirectory, Config.FILE_NAME);
-        if (!sameContents(libraryConfig, activeConfig)) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(ACTIVE).apply();
-            return null;
-        }
-        return id;
-    }
-
-    static List<ThemeInfo> list(Context context) {
-        File directory = root(context);
-        File[] folders = directory.listFiles(File::isDirectory);
-        if (folders == null || folders.length == 0) return Collections.emptyList();
-        String current = activeId(context);
-        List<ThemeInfo> result = new ArrayList<>();
-        for (File folder : folders) {
-            String id = folder.getName();
-            if (!validId(id)) continue;
-            File config = new File(folder, Config.FILE_NAME);
-            JSONObject json = readConfigFile(config);
-            if (json == null) continue;
-            String title = json.optString("theme_name", "").trim();
-            if (title.isEmpty()) title = prettyName(id);
-            result.add(new ThemeInfo(id, title, id.equals(current)));
-        }
-        Collections.sort(result, Comparator.comparing(t -> t.title.toLowerCase(Locale.ROOT)));
-        return result;
-    }
-
-    static JSONObject loadConfig(Context context, String id) throws IOException, JSONException {
-        File file = themeConfig(context, id);
-        if (!file.isFile() || file.length() > 64 * 1024) throw new IOException("Theme config.json is missing or larger than 64 KB");
-        try (FileInputStream input = new FileInputStream(file)) {
-            byte[] bytes = readLimited(input, 64 * 1024);
-            JSONObject json = new JSONObject(new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
-            return json;
-        }
-    }
-
-    static void saveConfig(Context context, String id, JSONObject config) throws IOException, JSONException {
-        if (!validId(id) || config == null) throw new IOException("Invalid theme");
-        byte[] bytes = config.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        if (bytes.length > 64 * 1024) throw new IOException("Theme config.json must be 64 KB or smaller");
-        File target = themeConfig(context, id);
-        if (!target.getParentFile().isDirectory() && !target.getParentFile().mkdirs()) {
-            throw new IOException("Could not create theme folder");
-        }
-        writeAtomic(target, bytes);
-    }
-
-    /** Save the theme currently installed by tools/theme.sh so it can join the private library. */
-    static String saveCurrent(Context context, String requestedName) throws IOException, JSONException {
-        File activeDirectory = Config.dir(context);
-        File sourceConfig = activeDirectory == null ? null : new File(activeDirectory, Config.FILE_NAME);
-        if (sourceConfig == null || !sourceConfig.isFile()) throw new IOException("There is no current theme to save");
-        JSONObject config = readConfigFile(sourceConfig);
-        if (config == null) throw new IOException("The current config.json is invalid");
-        String base = requestedName == null || requestedName.trim().isEmpty() ? "saved-theme" : requestedName.trim();
-        String id = uniqueId(context, base);
-        File target = new File(root(context), id);
-        if (!target.mkdirs()) throw new IOException("Could not create the theme library folder");
-        try {
-            copyThemeFiles(activeDirectory, target);
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ACTIVE, id).commit();
-            return id;
-        } catch (IOException e) {
-            deleteRecursively(target);
-            throw e;
-        }
-    }
-
-    static void apply(Context context, String id) throws IOException, JSONException {
-        if (!validId(id)) throw new IOException("Invalid theme name");
-        File source = new File(root(context), id);
-        JSONObject config = readConfigFile(new File(source, Config.FILE_NAME));
-        if (config == null) throw new IOException("The selected theme is incomplete");
-        File destination = Config.dir(context);
-        if (destination == null) throw new IOException("TV app storage is unavailable");
-        if (!destination.isDirectory() && !destination.mkdirs()) throw new IOException("Could not access TV app storage");
-
-        copyAtomic(new File(source, Config.FILE_NAME), new File(destination, Config.FILE_NAME));
-        copyOrDelete(new File(source, Config.WALLPAPER_NAME), new File(destination, Config.WALLPAPER_NAME));
-        clearWallpaperCollection(destination);
-        File pictures = new File(source, ThemeFiles.WALLPAPERS);
-        File[] images = pictures.listFiles(File::isFile);
-        if (images != null) {
-            for (File image : images) {
-                if (ThemeFiles.collectionImage(image.getName())
-                        || WallpaperCaptions.FILE_NAME.equals(image.getName())) {
-                    File target = new File(new File(destination, ThemeFiles.WALLPAPERS), image.getName());
-                    copyAtomic(image, target);
-                }
-            }
-        }
-        File revision = new File(destination, "theme_revision");
-        writeAtomic(revision, UUID.randomUUID().toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ACTIVE, id).commit();
-    }
 
     static void reset(Context context) throws IOException {
         File destination = Config.dir(context);
         if (destination != null) {
             deleteFile(new File(destination, Config.FILE_NAME));
-            deleteFile(new File(destination, "wallpaper.jpg"));
+            deleteFile(new File(destination, Config.WALLPAPER_NAME));
             clearWallpaperCollection(destination);
             deleteFile(new File(destination, "theme_revision"));
         }
         deleteFile(new File(context.getFilesDir(), Config.FILE_NAME));
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(ACTIVE).commit();
-    }
-
-    static void delete(Context context, String id) throws IOException {
-        if (!validId(id)) throw new IOException("Invalid theme name");
-        if (id.equals(activeId(context))) reset(context);
-        File folder = new File(root(context), id);
-        if (folder.exists() && !deleteRecursively(folder)) throw new IOException("Could not delete the selected theme");
-    }
-
-    static String prettyName(String id) {
-        String[] parts = id.replace('_', '-').split("-");
-        StringBuilder result = new StringBuilder();
-        for (String part : parts) {
-            if (part.isEmpty()) continue;
-            if (result.length() > 0) result.append(' ');
-            result.append(Character.toUpperCase(part.charAt(0)));
-            if (part.length() > 1) result.append(part.substring(1));
-        }
-        return result.length() == 0 ? id : result.toString();
-    }
-
-    private static File themeConfig(Context context, String id) throws IOException {
-        if (!validId(id)) throw new IOException("Invalid theme name");
-        return new File(new File(root(context), id), Config.FILE_NAME);
-    }
-
-    private static boolean validId(String id) {
-        return id != null && id.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
-                && !".".equals(id) && !"..".equals(id);
-    }
-
-    private static String uniqueId(Context context, String requested) throws IOException {
-        String base = requested == null ? "" : requested.toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9._-]+", "-").replaceAll("^[^a-z0-9]+", "")
-                .replaceAll("-{2,}", "-");
-        if (base.isEmpty()) base = "theme";
-        if (base.length() > 64) base = base.substring(0, 64);
-        File folder = root(context);
-        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Could not create the theme library");
-        String candidate = base;
-        int suffix = 2;
-        while (new File(folder, candidate).exists()) {
-            String ending = "-" + suffix++;
-            candidate = base.substring(0, Math.min(base.length(), 64 - ending.length())) + ending;
-        }
-        return candidate;
-    }
-
-    private static JSONObject readConfigFile(File file) {
-        if (file == null || !file.isFile() || file.length() > 64 * 1024) return null;
-        try (FileInputStream input = new FileInputStream(file)) {
-            return new JSONObject(new String(readLimited(input, 64 * 1024),
-                    java.nio.charset.StandardCharsets.UTF_8));
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private static byte[] readLimited(InputStream input, int limit) throws IOException {
-        java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-        byte[] buffer = new byte[4096];
-        int count;
-        while ((count = input.read(buffer)) != -1) {
-            if (output.size() + count > limit) throw new IOException("File is too large");
-            output.write(buffer, 0, count);
-        }
-        return output.toByteArray();
-    }
-
-    private static void copyThemeFiles(File source, File target) throws IOException {
-        File config = new File(source, Config.FILE_NAME);
-        if (!config.isFile()) throw new IOException("Theme folder has no config.json");
-        copyAtomic(config, new File(target, Config.FILE_NAME));
-        copyOrDelete(new File(source, Config.WALLPAPER_NAME), new File(target, Config.WALLPAPER_NAME));
-        File sourcePictures = new File(source, ThemeFiles.WALLPAPERS);
-        File[] files = sourcePictures.listFiles(File::isFile);
-        if (files != null) {
-            for (File file : files) {
-                if (ThemeFiles.collectionImage(file.getName())
-                        || WallpaperCaptions.FILE_NAME.equals(file.getName())) {
-                    copyAtomic(file, new File(new File(target, ThemeFiles.WALLPAPERS), file.getName()));
-                }
-            }
-        }
-    }
-
-    private static void copyOrDelete(File source, File destination) throws IOException {
-        if (source.isFile()) copyAtomic(source, destination);
-        else deleteFile(destination);
-    }
-
-    private static void copyAtomic(File source, File destination) throws IOException {
-        File parent = destination.getParentFile();
-        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not create theme files folder");
-        File temporary = new File(parent, destination.getName() + ".tmp");
-        try (InputStream in = new BufferedInputStream(new FileInputStream(source));
-             BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(temporary))) {
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-        } catch (IOException e) {
-            deleteFile(temporary);
-            throw e;
-        }
-        if (destination.exists() && !destination.delete()) {
-            deleteFile(temporary);
-            throw new IOException("Could not replace " + destination.getName());
-        }
-        if (!temporary.renameTo(destination)) {
-            deleteFile(temporary);
-            throw new IOException("Could not finish writing " + destination.getName());
-        }
-    }
-
-    private static void writeAtomic(File destination, byte[] bytes) throws IOException {
-        File parent = destination.getParentFile();
-        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not create theme files folder");
-        File temporary = new File(parent, destination.getName() + ".tmp");
-        try (FileOutputStream out = new FileOutputStream(temporary)) {
-            out.write(bytes);
-            out.getFD().sync();
-        }
-        if (destination.exists() && !destination.delete()) throw new IOException("Could not replace theme file");
-        if (!temporary.renameTo(destination)) {
-            deleteFile(temporary);
-            throw new IOException("Could not finish writing theme file");
-        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().remove(ACTIVE).commit();
     }
 
     private static void clearWallpaperCollection(File directory) throws IOException {
         File pictures = new File(directory, ThemeFiles.WALLPAPERS);
         File[] files = pictures.listFiles(File::isFile);
-        if (files != null) {
-            for (File file : files) {
-                if ((ThemeFiles.collectionImage(file.getName())
-                        || WallpaperCaptions.FILE_NAME.equals(file.getName())) && !file.delete()) {
-                    throw new IOException("Could not clear an old wallpaper");
-                }
+        if (files == null) return;
+        for (File file : files) {
+            if ((ThemeFiles.collectionImage(file.getName())
+                    || WallpaperCaptions.FILE_NAME.equals(file.getName())) && !file.delete()) {
+                throw new IOException("Could not clear an old wallpaper");
             }
-        }
-    }
-
-    private static boolean sameContents(File first, File second) {
-        if (first == null || second == null || !first.isFile() || !second.isFile()
-                || first.length() != second.length()) return false;
-        try (InputStream a = new FileInputStream(first); InputStream b = new FileInputStream(second)) {
-            byte[] x = new byte[4096];
-            byte[] y = new byte[4096];
-            while (true) {
-                int ax = a.read(x);
-                int by = b.read(y);
-                if (ax != by) return false;
-                if (ax == -1) return true;
-                for (int i = 0; i < ax; i++) if (x[i] != y[i]) return false;
-            }
-        } catch (IOException ignored) {
-            return false;
         }
     }
 
     private static void deleteFile(File file) throws IOException {
-        if (file.exists() && !file.delete()) throw new IOException("Could not delete " + file.getName());
-    }
-
-    private static boolean deleteRecursively(File file) {
-        if (file == null || !file.exists()) return true;
-        File[] children = file.listFiles();
-        if (children != null) for (File child : children) if (!deleteRecursively(child)) return false;
-        return file.delete();
+        if (file.exists() && !file.delete()) {
+            throw new IOException("Could not delete " + file.getName());
+        }
     }
 }
