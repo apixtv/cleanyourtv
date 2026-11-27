@@ -1,9 +1,6 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
-import android.database.Cursor;
-import android.net.Uri;
-import android.provider.OpenableColumns;
 import android.os.Environment;
 
 import org.json.JSONException;
@@ -22,8 +19,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /**
  * Private, multi-theme library. Installed themes live in filesDir/themes; only the selected theme is
@@ -32,9 +27,6 @@ import java.util.zip.ZipInputStream;
 final class ThemeLibrary {
     private static final String PREFS = "theme_library";
     private static final String ACTIVE = "active_theme";
-    private static final long MAX_ARCHIVE_BYTES = 24L * 1024L * 1024L;
-    private static final long MAX_ENTRY_BYTES = 8L * 1024L * 1024L;
-    private static final int MAX_ARCHIVE_ENTRIES = 256;
 
     static final class ThemeInfo {
         final String id;
@@ -131,75 +123,6 @@ final class ThemeLibrary {
         } catch (IOException e) {
             deleteRecursively(target);
             throw e;
-        }
-    }
-
-    /** Import one theme ZIP. It may contain config.json at its root or one enclosing theme folder. */
-    static String importZip(Context context, Uri uri) throws IOException, JSONException {
-        if (uri == null) throw new IOException("No file selected");
-        File library = root(context);
-        if (!library.isDirectory() && !library.mkdirs()) throw new IOException("Could not create the theme library");
-        File temporary = new File(library, ".import-" + UUID.randomUUID().toString());
-        if (!temporary.mkdirs()) throw new IOException("Could not prepare the import folder");
-        try {
-            int entries = 0;
-            long total = 0;
-            InputStream raw = context.getContentResolver().openInputStream(uri);
-            if (raw == null) throw new IOException("Could not open the selected file");
-            try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(raw))) {
-                ZipEntry entry;
-                byte[] buffer = new byte[8192];
-                while ((entry = zip.getNextEntry()) != null) {
-                    if (++entries > MAX_ARCHIVE_ENTRIES) throw new IOException("The ZIP contains too many files");
-                    String name = entry.getName();
-                    validateArchivePath(name);
-                    if (entry.isDirectory()) {
-                        File folder = new File(temporary, name);
-                        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Could not create ZIP folder");
-                        continue;
-                    }
-                    File output = new File(temporary, name);
-                    String base = temporary.getCanonicalPath() + File.separator;
-                    if (!output.getCanonicalPath().startsWith(base)) throw new IOException("Unsafe ZIP path");
-                    File parent = output.getParentFile();
-                    if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not create ZIP folder");
-                    long written = 0;
-                    try (BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(output))) {
-                        int count;
-                        while ((count = zip.read(buffer)) != -1) {
-                            written += count;
-                            total += count;
-                            if (written > MAX_ENTRY_BYTES || total > MAX_ARCHIVE_BYTES) {
-                                throw new IOException("The ZIP is too large");
-                            }
-                            out.write(buffer, 0, count);
-                        }
-                    }
-                }
-            }
-
-            List<File> configs = new ArrayList<>();
-            findConfigs(temporary, 0, configs);
-            if (configs.size() != 1) throw new IOException("Choose a ZIP containing exactly one theme folder");
-            File source = configs.get(0).getParentFile();
-            File sourceConfig = configs.get(0);
-            if (sourceConfig.length() > 64 * 1024 || readConfigFile(sourceConfig) == null) {
-                throw new IOException("The theme config.json is invalid or larger than 64 KB");
-            }
-            String fallback = displayName(context, uri);
-            String baseName = source.equals(temporary) ? fallback : source.getName();
-            String id = uniqueId(context, baseName);
-            File target = new File(library, id);
-            if (!target.mkdirs()) throw new IOException("Could not create the imported theme folder");
-            try {
-                copyThemeFiles(source, target);
-                return id;
-            } catch (IOException e) {
-                deleteRecursively(target);
-                throw e;
-            }
-        } finally {
-            deleteRecursively(temporary);
         }
     }
 
@@ -415,37 +338,6 @@ final class ThemeLibrary {
         } catch (IOException ignored) {
             return false;
         }
-    }
-
-    private static void validateArchivePath(String name) throws IOException {
-        if (name == null || name.isEmpty() || name.startsWith("/") || name.indexOf('\\') >= 0
-                || name.matches("^[A-Za-z]:.*")) throw new IOException("The ZIP contains an unsafe file path");
-        String[] parts = name.split("/");
-        for (String part : parts) {
-            if ("..".equals(part) || ".".equals(part)) throw new IOException("The ZIP contains an unsafe file path");
-        }
-    }
-
-    private static void findConfigs(File directory, int depth, List<File> result) {
-        if (depth > 4 || result.size() > 1) return;
-        File[] files = directory.listFiles();
-        if (files == null) return;
-        for (File file : files) {
-            if (file.isFile() && Config.FILE_NAME.equals(file.getName())) result.add(file);
-            else if (file.isDirectory() && !file.getName().startsWith(".")
-                    && !"__MACOSX".equals(file.getName())) findConfigs(file, depth + 1, result);
-        }
-    }
-
-    private static String displayName(Context context, Uri uri) {
-        String name = null;
-        try (Cursor cursor = context.getContentResolver().query(uri,
-                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) name = cursor.getString(0);
-        } catch (Exception ignored) {}
-        if (name == null || name.trim().isEmpty()) name = uri.getLastPathSegment();
-        if (name == null) return "theme";
-        return name.replaceFirst("(?i)\\.zip$", "");
     }
 
     private static void deleteFile(File file) throws IOException {

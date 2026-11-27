@@ -9,18 +9,14 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -32,7 +28,6 @@ import java.util.List;
 
 /** TV-friendly library for installing, applying, editing and removing independent theme packages. */
 public class ThemeManagerActivity extends Activity {
-    private static final int REQUEST_THEME_ZIP = 731;
     private static final int PAD = 18;
 
     private LinearLayout listContainer;
@@ -73,9 +68,6 @@ public class ThemeManagerActivity extends Activity {
         TextView saveCurrent = action(getString(R.string.theme_save_current));
         saveCurrent.setOnClickListener(v -> askCurrentThemeName());
         actions.addView(saveCurrent, buttonParams());
-        TextView importZip = action(getString(R.string.theme_import_zip));
-        importZip.setOnClickListener(v -> openZipPicker());
-        actions.addView(importZip, buttonParams());
         TextView reset = action(getString(R.string.theme_reset_default));
         reset.setOnClickListener(v -> confirmReset());
         actions.addView(reset, buttonParams());
@@ -246,33 +238,6 @@ public class ThemeManagerActivity extends Activity {
         dialog.show();
     }
 
-    private void openZipPicker() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES,
-                new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
-        try {
-            startActivityForResult(intent, REQUEST_THEME_ZIP);
-        } catch (Exception e) {
-            toast(getString(R.string.theme_picker_unavailable));
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_THEME_ZIP || resultCode != RESULT_OK || data == null) return;
-        Uri uri = data.getData();
-        try {
-            String id = ThemeLibrary.importZip(this, uri);
-            refreshThemes();
-            toast(getString(R.string.theme_imported, ThemeLibrary.prettyName(id)));
-        } catch (Exception e) {
-            toast(getString(R.string.theme_operation_failed, safeMessage(e)));
-        }
-    }
-
     private void editTheme(ThemeLibrary.ThemeInfo theme) {
         final JSONObject config;
         try {
@@ -282,53 +247,31 @@ public class ThemeManagerActivity extends Activity {
             return;
         }
 
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(12), dp(4), dp(12), dp(4));
+        EditText editor = new EditText(this);
+        editor.setText(config.toString(2));
+        editor.setTextSize(14);
+        editor.setTypeface(Typeface.MONOSPACE);
+        editor.setGravity(Gravity.TOP | Gravity.LEFT);
+        editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        editor.setPadding(dp(14), dp(12), dp(14), dp(12));
+        editor.setMinLines(15);
+        editor.setBackground(roundBackground(0xFF111923, 10));
         ScrollView scroller = new ScrollView(this);
-        scroller.addView(form);
-
-        EditText background = addField(form, getString(R.string.theme_background), 
-                config.optString("background_color", "#000000"), InputType.TYPE_CLASS_TEXT);
-        EditText columns = addField(form, getString(R.string.theme_columns),
-                String.valueOf(config.optInt("columns", 5)), InputType.TYPE_CLASS_NUMBER);
-        EditText opacity = addField(form, getString(R.string.theme_dock_opacity),
-                String.valueOf(config.optInt("dock_opacity", 100)), InputType.TYPE_CLASS_NUMBER);
-        EditText dim = addField(form, getString(R.string.theme_wallpaper_dim),
-                String.valueOf(config.optInt("wallpaper_dim", 0)), InputType.TYPE_CLASS_NUMBER);
-        EditText rotation = addField(form, getString(R.string.theme_wallpaper_rotation),
-                String.valueOf(config.optInt("wallpaper_rotation_minutes", 0)), InputType.TYPE_CLASS_NUMBER);
-        Switch glass = addSwitch(form, getString(R.string.theme_glass_dock), config.optBoolean("dock_glass", false));
-        Switch glow = addSwitch(form, getString(R.string.theme_ambient_glow), config.optBoolean("ambient_glow", false));
-        Switch wallpaper = addSwitch(form, getString(R.string.theme_wallpaper_enabled), config.optBoolean("wallpaper", true));
+        scroller.addView(editor, new ScrollView.LayoutParams(-1, -2));
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.theme_customize_title, theme.title))
+                .setMessage(R.string.theme_editor_hint)
                 .setView(scroller)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.theme_save, null)
                 .create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {
-                String color = background.getText().toString().trim();
-                if (!color.matches("#[0-9a-fA-F]{6}")) {
-                    background.setError(getString(R.string.theme_color_invalid));
-                    return;
-                }
-                int columnValue = parseRange(columns, 1, 8);
-                int opacityValue = parseRange(opacity, 30, 100);
-                int dimValue = parseRange(dim, 0, 90);
-                int rotationValue = parseRange(rotation, 0, 1440);
-                config.put("background_color", color);
-                config.put("columns", columnValue);
-                config.put("dock_opacity", opacityValue);
-                config.put("wallpaper_dim", dimValue);
-                config.put("wallpaper_rotation_minutes", rotationValue);
-                config.put("dock_glass", glass.isChecked());
-                config.put("ambient_glow", glow.isChecked());
-                config.put("wallpaper", wallpaper.isChecked());
                 boolean active = theme.id.equals(ThemeLibrary.activeId(this));
-                ThemeLibrary.saveConfig(this, theme.id, config);
+                JSONObject updated = new JSONObject(editor.getText().toString());
+                ThemeLibrary.saveConfig(this, theme.id, updated);
                 if (active) {
                     ThemeLibrary.apply(this, theme.id);
                     restartHome();
@@ -338,47 +281,10 @@ public class ThemeManagerActivity extends Activity {
                     toast(getString(R.string.theme_saved, theme.title));
                 }
             } catch (Exception e) {
-                toast(getString(R.string.theme_operation_failed, safeMessage(e)));
+                editor.setError(safeMessage(e));
             }
         }));
         dialog.show();
-    }
-
-    private int parseRange(EditText field, int min, int max) {
-        try {
-            int value = Integer.parseInt(field.getText().toString().trim());
-            if (value < min || value > max) throw new NumberFormatException();
-            return value;
-        } catch (NumberFormatException e) {
-            field.setError(getString(R.string.theme_value_range, min, max));
-            throw e;
-        }
-    }
-
-    private EditText addField(LinearLayout parent, String title, String value, int inputType) {
-        TextView label = label(title, 14, 0xFFB8C4D6, true);
-        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
-        labelParams.topMargin = dp(10);
-        parent.addView(label, labelParams);
-        EditText field = new EditText(this);
-        field.setSingleLine(true);
-        field.setTextSize(17);
-        field.setInputType(inputType);
-        field.setText(value);
-        field.setSelectAllOnFocus(true);
-        parent.addView(field, new LinearLayout.LayoutParams(-1, dp(48)));
-        return field;
-    }
-
-    private Switch addSwitch(LinearLayout parent, String title, boolean checked) {
-        Switch toggle = new Switch(this);
-        toggle.setText(title);
-        toggle.setTextColor(Color.WHITE);
-        toggle.setTextSize(16);
-        toggle.setPadding(0, dp(8), 0, dp(8));
-        toggle.setChecked(checked);
-        parent.addView(toggle, new LinearLayout.LayoutParams(-1, -2));
-        return toggle;
     }
 
     private void confirmDelete(ThemeLibrary.ThemeInfo theme) {
