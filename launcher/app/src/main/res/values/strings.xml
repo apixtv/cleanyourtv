@@ -158,4 +158,46 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
+
+    <!-- Built-in theme library. -->
+    <string name="theme_manager">Themes</string>
+    <string name="theme_manager_hint">Select a theme to apply. Hold OK on a theme card to delete it.</string>
+    <string name="theme_back">Back</string>
+    <string name="theme_save_current">Save current</string>
+    <string name="theme_import_zip">Import ZIP</string>
+    <string name="theme_reset_default">Built-in look</string>
+    <string name="theme_empty">No saved themes yet. Save the current look or import a theme ZIP.</string>
+    <string name="theme_active">Active</string>
+    <string name="theme_installed">Installed</string>
+    <string name="theme_apply">Apply</string>
+    <string name="theme_edit">Customize</string>
+    <string name="theme_save">Save</string>
+    <string name="theme_delete">Delete</string>
+    <string name="theme_delete_title">Delete %1$s?</string>
+    <string name="theme_delete_message">This removes only this saved theme from the library. Other themes are kept.</string>
+    <string name="theme_delete_active_message">This is the active theme. The launcher will return to its built-in look before this saved theme is removed.</string>
+    <string name="theme_deleted">%1$s deleted</string>
+    <string name="theme_saved">%1$s saved</string>
+    <string name="theme_save_current_title">Save current theme</string>
+    <string name="theme_save_current_message">Keep a private copy of the theme currently applied to Home. Give it a name.</string>
+    <string name="theme_name_hint">Theme name</string>
+    <string name="theme_name_required">Enter a theme name</string>
+    <string name="theme_imported">%1$s imported</string>
+    <string name="theme_picker_unavailable">No file picker is available on this TV.</string>
+    <string name="theme_operation_failed">Could not complete: %1$s</string>
+    <string name="theme_card_accessibility">%1$s. Press OK to apply. Hold OK to delete.</string>
+    <string name="theme_customize_title">Customize %1$s</string>
+    <string name="theme_background">Background colour (#RRGGBB)</string>
+    <string name="theme_columns">App columns (1–8)</string>
+    <string name="theme_dock_opacity">Dock opacity (30–100%)</string>
+    <string name="theme_wallpaper_dim">Wallpaper dim (0–90%)</string>
+    <string name="theme_wallpaper_rotation">Wallpaper rotation minutes (0 = off)</string>
+    <string name="theme_glass_dock">Frosted-glass dock</string>
+    <string name="theme_ambient_glow">Ambient glow</string>
+    <string name="theme_wallpaper_enabled">Show wallpaper</string>
+    <string name="theme_color_invalid">Use a six-digit colour such as #101820</string>
+    <string name="theme_value_range">Enter a value from %1$d to %2$d</string>
+    <string name="theme_reset_title">Return to built-in look?</string>
+    <string name="theme_reset_message">The active theme will be removed from Home. Saved themes in the library will remain available.</string>
+
 </resources>

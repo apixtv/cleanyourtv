@@ -374,6 +374,13 @@
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView
+                    android:id="@+id/btnThemes"
+                    style="@style/TopButtonIcon"
+                    android:contentDescription="@string/theme_manager"
+                    android:drawableStart="@drawable/ic_themes_tv"
+                    android:nextFocusDown="@+id/grid" />
+
+                <TextView
                     android:id="@+id/btnSettings"
                     style="@style/TopButton"
                     android:text="@string/settings"
