@@ -184,7 +184,7 @@
     <string name="theme_operation_failed">Could not complete: %1$s</string>
     <string name="theme_card_accessibility">%1$s. Press OK to apply. Hold OK to delete.</string>
     <string name="theme_customize_title">Customize %1$s</string>
-    <string name="theme_editor_hint">Edit this theme's config.json. Existing keys and wallpaper files stay available.</string>
+    <string name="theme_editor_hint">Edit this theme\\'s config.json. Existing keys and wallpaper files stay available.</string>
     <string name="theme_reset_title">Return to built-in look?</string>
     <string name="theme_reset_message">The active theme will be removed from Home. Saved themes in the library will remain available.</string>
 
