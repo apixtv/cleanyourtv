@@ -712,6 +712,17 @@ final class Config {
             wallpaper = chosen.isEmpty() ? null : chosen.get(0);
             wallpaperEnabled = !chosen.isEmpty();
         }
+        // A personal gallery image is stored outside the theme package, so theme changes never
+        // delete the owner's chosen wallpaper.
+        if ("gallery".equals(choices.getString("apix_background_mode", "theme"))) {
+            File personal = new File(ctx.getFilesDir(), "apix-user-wallpaper.img");
+            if (personal.isFile() && personal.length() > 0) {
+                wallpapers.clear();
+                wallpapers.add(personal);
+                wallpaper = personal;
+                wallpaperEnabled = true;
+            }
+        }
         // A festive skin comes only from a theme; config.xml has no festival. seasonal_skin names one the same way
         // but launchers before it ignore the key, so a theme can carry it without older ones showing the diya skin.
         Festival festival = json == null ? Festival.NONE : Festival.parse(festivalName(json),

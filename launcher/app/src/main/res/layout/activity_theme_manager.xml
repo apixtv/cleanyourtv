@@ -4,10 +4,10 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#070A10"
-    android:paddingStart="34dp"
-    android:paddingEnd="34dp"
-    android:paddingTop="24dp"
-    android:paddingBottom="20dp">
+    android:paddingStart="64dp"
+    android:paddingEnd="64dp"
+    android:paddingTop="34dp"
+    android:paddingBottom="28dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,54 +15,92 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
         <TextView
-            android:id="@+id/themeHeading"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/theme_manager"
+            android:text="@string/hub_themes"
             android:textColor="#FFFFFFFF"
-            android:textSize="28sp"
+            android:textSize="34sp"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/btnThemeBack"
             style="@style/TopButton"
-            android:text="@string/theme_back" />
+            android:text="@string/back" />
     </LinearLayout>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:text="@string/theme_manager_hint"
+        android:layout_marginTop="8dp"
+        android:text="@string/hub_themes_hint"
         android:textColor="#FF9AA7BA"
-        android:textSize="15sp" />
+        android:textSize="17sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="14dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_marginTop="34dp"
+        android:orientation="vertical"
+        android:padding="26dp"
+        android:background="@drawable/hub_card_bg">
         <TextView
-            android:id="@+id/btnThemeSaveCurrent"
-            style="@style/TopButton"
-            android:text="@string/theme_save_current" />
-        <TextView
-            android:id="@+id/btnThemeReset"
-            style="@style/TopButton"
-            android:text="@string/theme_reset_default" />
-    </LinearLayout>
-
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="false">
-        <LinearLayout
-            android:id="@+id/themeList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
-    </ScrollView>
+            android:text="@string/theme_default_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="27sp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/theme_default_hint"
+            android:textColor="#FFB8C6D8"
+            android:textSize="17sp" />
+        <TextView
+            android:id="@+id/defaultThemeStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="@string/theme_active"
+            android:textColor="#FF74D8B2"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:orientation="vertical"
+        android:padding="26dp"
+        android:background="@drawable/hub_card_bg">
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/theme_custom_slot_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/customThemeStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:textColor="#FFB8C6D8"
+            android:textSize="16sp" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/theme_package_hint"
+            android:textColor="#FF8FA3BC"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/btnThemeReset"
+        style="@style/SettingsRow"
+        android:layout_marginTop="22dp"
+        android:text="@string/theme_return_default"
+        android:visibility="gone" />
 </LinearLayout>
