@@ -213,13 +213,13 @@
     <string name="background_title">Theme background</string>
     <string name="background_dynamic">Dynamic server background</string>
     <string name="background_dynamic_hint">Images delivered by the APiX server</string>
-    <string name="background_theme">Theme's original background</string>
+    <string name="background_theme">Original theme background</string>
     <string name="background_theme_hint">Use the wallpaper included with the active theme</string>
     <string name="background_gallery">Choose from gallery</string>
     <string name="background_gallery_hint">Keep your own photo separately from the theme</string>
     <string name="background_dynamic_unavailable_title">Server not connected</string>
     <string name="background_dynamic_unavailable">Dynamic backgrounds will be enabled after the APiX API and image service are connected. No server URL has been configured yet.</string>
-    <string name="background_theme_applied">The active theme's original background is selected.</string>
+    <string name="background_theme_applied">The active theme background is selected.</string>
     <string name="background_gallery_applied">Your photo has been saved as the Home background.</string>
     <string name="background_gallery_failed">Could not read that image. Choose another picture.</string>
     <string name="theme_default_title">Default theme</string>
