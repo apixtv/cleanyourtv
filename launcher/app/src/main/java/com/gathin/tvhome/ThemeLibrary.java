@@ -102,7 +102,7 @@ final class ThemeLibrary {
         }
     }
 
-    static void saveConfig(Context context, String id, JSONObject config) throws IOException {
+    static void saveConfig(Context context, String id, JSONObject config) throws IOException, JSONException {
         if (!validId(id) || config == null) throw new IOException("Invalid theme");
         byte[] bytes = config.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8);
         if (bytes.length > 64 * 1024) throw new IOException("Theme config.json must be 64 KB or smaller");
