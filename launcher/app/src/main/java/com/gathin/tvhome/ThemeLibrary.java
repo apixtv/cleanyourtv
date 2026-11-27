@@ -31,15 +31,11 @@ final class ThemeLibrary {
     static final class ThemeInfo {
         final String id;
         final String title;
-        final File directory;
-        final File preview;
         final boolean active;
 
-        ThemeInfo(String id, String title, File directory, File preview, boolean active) {
+        ThemeInfo(String id, String title, boolean active) {
             this.id = id;
             this.title = title;
-            this.directory = directory;
-            this.preview = preview;
             this.active = active;
         }
     }
@@ -78,7 +74,7 @@ final class ThemeLibrary {
             if (json == null) continue;
             String title = json.optString("theme_name", "").trim();
             if (title.isEmpty()) title = prettyName(id);
-            result.add(new ThemeInfo(id, title, folder, previewFile(folder), id.equals(current)));
+            result.add(new ThemeInfo(id, title, id.equals(current)));
         }
         Collections.sort(result, Comparator.comparing(t -> t.title.toLowerCase(Locale.ROOT)));
         return result;
@@ -136,7 +132,7 @@ final class ThemeLibrary {
         if (!destination.isDirectory() && !destination.mkdirs()) throw new IOException("Could not access TV app storage");
 
         copyAtomic(new File(source, Config.FILE_NAME), new File(destination, Config.FILE_NAME));
-        copyOptional(source, destination, "wallpaper.jpg");
+        copyOrDelete(new File(source, Config.WALLPAPER_NAME), new File(destination, Config.WALLPAPER_NAME));
         clearWallpaperCollection(destination);
         File pictures = new File(source, ThemeFiles.WALLPAPERS);
         File[] images = pictures.listFiles(File::isFile);
@@ -212,17 +208,6 @@ final class ThemeLibrary {
         return candidate;
     }
 
-    private static File previewFile(File folder) {
-        String[] preferred = {"preview.jpg", "screenshot.jpg", Config.WALLPAPER_NAME};
-        for (String name : preferred) {
-            File file = new File(folder, name);
-            if (file.isFile() && file.length() > 0) return file;
-        }
-        File pictures = new File(folder, ThemeFiles.WALLPAPERS);
-        File[] files = pictures.listFiles(f -> f.isFile() && ThemeFiles.collectionImage(f.getName()));
-        return files == null || files.length == 0 ? null : files[0];
-    }
-
     private static JSONObject readConfigFile(File file) {
         if (file == null || !file.isFile() || file.length() > 64 * 1024) return null;
         try (FileInputStream input = new FileInputStream(file)) {
@@ -248,10 +233,7 @@ final class ThemeLibrary {
         File config = new File(source, Config.FILE_NAME);
         if (!config.isFile()) throw new IOException("Theme folder has no config.json");
         copyAtomic(config, new File(target, Config.FILE_NAME));
-        copyOptional(source, target, Config.WALLPAPER_NAME);
-        copyOptional(source, target, "preview.jpg");
-        copyOptional(source, target, "screenshot.jpg");
-        copyOptional(source, target, "CREDITS.md");
+        copyOrDelete(new File(source, Config.WALLPAPER_NAME), new File(target, Config.WALLPAPER_NAME));
         File sourcePictures = new File(source, ThemeFiles.WALLPAPERS);
         File[] files = sourcePictures.listFiles(File::isFile);
         if (files != null) {
@@ -264,10 +246,8 @@ final class ThemeLibrary {
         }
     }
 
-    private static void copyOptional(File source, File target, String name) throws IOException {
-        File file = new File(source, name);
-        File destination = new File(target, name);
-        if (file.isFile()) copyAtomic(file, destination);
+    private static void copyOrDelete(File source, File destination) throws IOException {
+        if (source.isFile()) copyAtomic(source, destination);
         else deleteFile(destination);
     }
 
