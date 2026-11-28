@@ -20,6 +20,15 @@ jobs:
   build-launcher:
     name: Build and test release APK
     runs-on: ubuntu-latest
+    env:
+      CLOUD_URL: ${{ secrets.CLOUD_URL }}
+      CLOUD_ANON_KEY: ${{ secrets.CLOUD_ANON_KEY }}
+      WORKER_URL: ${{ secrets.WORKER_URL }}
+      ENCRYPTION_SECRET_KEY: ${{ secrets.ENCRYPTION_SECRET_KEY }}
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
     timeout-minutes: 30
     steps:
       - name: Check out source
@@ -38,6 +47,12 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - name: Decode stable launcher signing key
+        if: env.KEYSTORE_BASE64 != ''
+        shell: bash
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > launcher/ci-release.keystore
 
       - name: Run tests, lint, and build release APK
         working-directory: launcher

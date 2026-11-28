@@ -991,6 +991,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (savedInstanceState == null && !openLauncherSettingsIfAsked(getIntent()) && !openLibraryIfAsked(getIntent())) {
             openInputsIfAsked(getIntent());
         }
+        if (savedInstanceState == null) {
+            root.post(() -> LauncherUpdateClient.checkForUpdate(this, update -> {
+                if (update == null || isFinishing() || isDestroyed()) return;
+                Intent updateScreen = new Intent(this, LauncherUpdateActivity.class);
+                updateScreen.putExtra(LauncherUpdateClient.EXTRA_UPDATE_JSON, update.toString());
+                startActivity(updateScreen);
+            }));
+        }
     }
 
     /**
