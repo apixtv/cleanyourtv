@@ -123,6 +123,8 @@
     <string name="tile_hide_app">إخفاء التطبيق</string>
     <string name="tile_uninstall_app">حذف التطبيق</string>
     <string name="tile_uninstall_failed">تعذّر فتح شاشة إزالة التطبيق في Android.</string>
+    <string name="tile_uninstall_success">تم حذف التطبيق من الجهاز.</string>
+    <string name="tile_uninstall_not_removed">لم يُزل Android التطبيق. قد يكون تطبيق نظام أو تم إلغاء الحذف.</string>
     <string name="background_title">خلفية الثيم</string>
     <string name="background_dynamic">خلفية ديناميكية من السيرفر</string>
     <string name="background_dynamic_hint">صور وخلفيات يرسلها خادم APiX</string>

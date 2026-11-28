@@ -210,6 +210,8 @@
     <string name="tile_hide_app">Hide app</string>
     <string name="tile_uninstall_app">Uninstall app</string>
     <string name="tile_uninstall_failed">Android could not open the app uninstall screen.</string>
+    <string name="tile_uninstall_success">The app was removed from this device.</string>
+    <string name="tile_uninstall_not_removed">Android did not remove this app. It may be a system app or removal was cancelled.</string>
     <string name="background_title">Theme background</string>
     <string name="background_dynamic">Dynamic server background</string>
     <string name="background_dynamic_hint">Images delivered by the APiX server</string>

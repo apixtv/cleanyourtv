@@ -416,6 +416,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             handler.post(MainActivity.this::updateWifiLabel);
         }
     };
+    private static final int REQUEST_UNINSTALL_APP = 4317;
+    private String pendingUninstallPackage;
     private final IntentFilter packageFilter = new IntentFilter();
     private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
         @Override
@@ -1185,6 +1187,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_UNINSTALL_APP) {
+            String packageName = pendingUninstallPackage;
+            if (packageName != null) verifyUninstallResult(packageName, 0);
+            return;
+        }
         if (requestCode == LAUNCHER_SETTINGS_REQUEST && resultCode == RESULT_OK
                 && data != null && data.getBooleanExtra(LauncherSettingsActivity.EXTRA_REORDER, false)) {
             getIntent().putExtra(LauncherSettingsActivity.EXTRA_REORDER, true);
@@ -1192,6 +1199,52 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             settingsRecreationPending = true;
             settingsRevision = settingsRevision();
             recreate();
+        }
+    }
+
+    void requestAppUninstall(String packageName) {
+        if (packageName == null || packageName.trim().isEmpty()
+                || packageName.equals(getPackageName())) return;
+        pendingUninstallPackage = packageName;
+        Uri packageUri = Uri.parse("package:" + packageName);
+        Intent uninstall = new Intent(Intent.ACTION_UNINSTALL_PACKAGE, packageUri);
+        uninstall.putExtra(Intent.EXTRA_RETURN_RESULT, true);
+        try {
+            startActivityForResult(uninstall, REQUEST_UNINSTALL_APP);
+        } catch (ActivityNotFoundException | SecurityException first) {
+            try {
+                Intent fallback = new Intent(Intent.ACTION_DELETE, packageUri);
+                fallback.putExtra(Intent.EXTRA_RETURN_RESULT, true);
+                startActivityForResult(fallback, REQUEST_UNINSTALL_APP);
+            } catch (ActivityNotFoundException | SecurityException second) {
+                pendingUninstallPackage = null;
+                Toast.makeText(this, R.string.tile_uninstall_failed, Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private boolean isPackageInstalled(String packageName) {
+        try {
+            getPackageManager().getApplicationInfo(packageName, 0);
+            return true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException missing) {
+            return false;
+        }
+    }
+
+    private void verifyUninstallResult(String packageName, int attempt) {
+        if (!isPackageInstalled(packageName)) {
+            pendingUninstallPackage = null;
+            Toast.makeText(this, R.string.tile_uninstall_success, Toast.LENGTH_SHORT).show();
+            reloadApps(false);
+            if (appLibrary != null) appLibrary.refresh();
+        } else if (attempt < 5) {
+            handler.postDelayed(() -> verifyUninstallResult(packageName, attempt + 1), 400);
+        } else {
+            pendingUninstallPackage = null;
+            Toast.makeText(this, R.string.tile_uninstall_not_removed, Toast.LENGTH_LONG).show();
+            reloadApps(false);
+            if (appLibrary != null) appLibrary.refresh();
         }
     }
 
@@ -1834,7 +1887,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             grid.post(() -> {
                 if (libraryFocusPending && appLibrary == null && hasWindowFocus() && !isFinishing()) focusLibrary();
             });
-        }, libraryExcludedApps);
+        }, libraryExcludedApps, new java.util.HashSet<>(hiddenApps));
         openPopup = appLibrary.popup;
         appLibrary.show();
     }
@@ -3881,13 +3934,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (AppVisibility.hide(this, pkg)) reloadApps(false);
             else Toast.makeText(this, R.string.hidden_apps_save_failed, Toast.LENGTH_LONG).show();
         });
-        addSettingsMenuRow(rows, popup, R.string.tile_uninstall_app, () -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg)));
-            } catch (ActivityNotFoundException | SecurityException e) {
-                Toast.makeText(this, R.string.tile_uninstall_failed, Toast.LENGTH_LONG).show();
-            }
-        });
+        addSettingsMenuRow(rows, popup, R.string.tile_uninstall_app, () -> requestAppUninstall(pkg));
         if (dockRow && position < adapter.movableCount()) {
             boolean inDock = position < COLUMNS;
             addSettingsMenuRow(rows, popup, inDock ? R.string.tile_replace_in_dock : R.string.tile_add_to_dock,
