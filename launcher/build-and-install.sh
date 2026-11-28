@@ -82,6 +82,8 @@ if [ -z "${STOCK_LAUNCHER:-}" ]; then
     *)
       if [ "$HOME_PKG" = com.apix.launcher ]; then
         STOCK_LAUNCHER=none; echo "Home already belongs to this launcher; nothing will be disabled."
+      elif [ "$HOME_PKG" = com.gathin.tvhome ]; then
+        STOCK_LAUNCHER=none; echo "Home belongs to the previous launcher package; APiX TV will be installed without disabling it."
       elif [ "$HOME_PKG" = android ]; then
         # Android's chooser: two or more launchers tie and no default is set, which is where a TV lands
         # after tools/restore.sh followed by a re-applied list. Take the one known stock launcher among
