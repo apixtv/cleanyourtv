@@ -114,16 +114,10 @@ final class LauncherUpdateClient {
     private static String decryptEnvelope(String envelope, String rawKey) throws Exception {
         if (rawKey == null || rawKey.trim().isEmpty())
             throw new IllegalStateException("ENCRYPTION_SECRET_KEY is not configured");
-        String keyText = rawKey.trim();
-        byte[] key;
-        if (keyText.matches("[0-9a-fA-F]{64}")) {
-            key = new byte[32];
-            for (int i = 0; i < key.length; i++)
-                key[i] = (byte) Integer.parseInt(keyText.substring(i * 2, i * 2 + 2), 16);
-        } else {
-            key = Base64.decode(keyText, Base64.DEFAULT);
-        }
-        if (key.length != 32) throw new IllegalStateException("Invalid update metadata key");
+        // APiX PayloadCipher derives AES-256 as SHA-256(UTF-8(masterSecret)).
+        // A hex-looking secret remains a passphrase; it is not decoded as raw key bytes.
+        byte[] key = MessageDigest.getInstance("SHA-256")
+                .digest(rawKey.trim().getBytes(StandardCharsets.UTF_8));
         JSONObject object = new JSONObject(envelope);
         byte[] iv = Base64.decode(object.getString("iv"), Base64.DEFAULT);
         byte[] encrypted = Base64.decode(object.getString("data"), Base64.DEFAULT);
