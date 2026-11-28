@@ -21,11 +21,11 @@ android {
         // Opt-in identity for firmware with a package-name HOME allowlist.
         // Xiaomi: docs/devices/xiaomi-mitv-aetp0-dofus.md (com.ts.launcher).
         // ColorOS TV: docs/devices/oppo-k9-55-oppocnm632.md (com.oneplus.tv.launcher2).
-        applicationId providers.gradleProperty('launcherApplicationId').getOrElse('com.gathin.tvhome')
+        applicationId providers.gradleProperty('launcherApplicationId').getOrElse('com.apix.launcher')
         minSdk 26
         targetSdk 34
-        versionCode 15
-        versionName '3.6'
+        versionCode 16
+        versionName '1.0'
         // This sideload build targets Arabic TVs. Keep base English + Arabic in the APK;
         // every other source translation stays in Git but is excluded to respect the 576 KB budget.
         resConfigs 'ar'
