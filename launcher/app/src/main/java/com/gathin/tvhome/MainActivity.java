@@ -1197,7 +1197,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_UNINSTALL_APP) {
             String packageName = pendingUninstallPackage;
-            if (packageName != null) verifyUninstallResult(packageName, 0);
+            if (packageName != null) {
+                if (resultCode == RESULT_OK || !isPackageInstalled(packageName)) {
+                    verifyUninstallResult(packageName, 0);
+                } else {
+                    // The system installer returns RESULT_CANCELED when the user backs out.
+                    pendingUninstallPackage = null;
+                    reloadApps(false);
+                    if (appLibrary != null) appLibrary.refresh();
+                }
+            }
             return;
         }
         if (requestCode == LAUNCHER_SETTINGS_REQUEST && resultCode == RESULT_OK
@@ -1246,8 +1255,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             Toast.makeText(this, R.string.tile_uninstall_success, Toast.LENGTH_SHORT).show();
             reloadApps(false);
             if (appLibrary != null) appLibrary.refresh();
-        } else if (attempt < 5) {
-            handler.postDelayed(() -> verifyUninstallResult(packageName, attempt + 1), 400);
+        } else if (attempt < 15) {
+            // PackageManager can lag behind the installer result on TV firmware; allow up to 7.5 seconds.
+            handler.postDelayed(() -> verifyUninstallResult(packageName, attempt + 1), 500);
         } else {
             pendingUninstallPackage = null;
             Toast.makeText(this, R.string.tile_uninstall_not_removed, Toast.LENGTH_LONG).show();
@@ -1350,6 +1360,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0);
         hiddenApps.clear();
         hiddenApps.addAll(AppVisibility.effectiveHidden(this, Config.load(this).hiddenApps));
+        adapter.setHiddenPackages(hiddenApps);
         cards = moduleCards ? CardFeature.run(() -> Cards.discover(this, hiddenApps,
                 () -> Cards.load(Cards.storeFile(this)), leanback), none) : none;
         adapter.reload(cards.isEmpty() ? none : CardFeature.run(() -> Cards.shown(cards), none), leanback);
