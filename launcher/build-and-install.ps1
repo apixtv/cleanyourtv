@@ -119,8 +119,8 @@ if ($LASTEXITCODE -ne 0 -or "$out" -notmatch 'Success') { throw 'pm install fail
 # in the batch a failed start only prints an Error line and the stock launcher would be disabled anyway.
 # With -StockLauncher none the stock launcher stays Home (stock_home_redirect): a MAIN+HOME start would make this
 # launcher the home process until a restart, and Android then blocks the stock launcher's button launches (#1274).
-$startCmd = if ($StockLauncher -eq 'none') { 'am start -W -n com.apix.launcher/.MainActivity' }
-            else { 'am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.apix.launcher/.MainActivity' }
+$startCmd = if ($StockLauncher -eq 'none') { 'am start -W -n com.apix.launcher/com.gathin.tvhome.MainActivity' }
+            else { 'am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.apix.launcher/com.gathin.tvhome.MainActivity' }
 $start = (& $py -I ..\tools\tv.py $startCmd) -join "`n"
 Write-Host $start
 if ($LASTEXITCODE -ne 0 -or $start -notmatch 'Status: ok' -or $start -match '(?m)^Error') { throw "the new launcher did not start (see above); $StockLauncher was left enabled" }
@@ -137,7 +137,7 @@ if ($LASTEXITCODE -ne 0) { Write-Warning "tv.py --batch failed (exit code $LASTE
 # launcher is a HOME candidate whenever it is installed, so the chooser check below cannot tell a
 # switch that took from one that did not on its own (#4068). It prints "Success" when the preference
 # took; anything else means it did not.
-$setHomeOut = (& $py -I ..\tools\tv.py 'cmd package set-home-activity --user 0 com.apix.launcher/.MainActivity' 2>$null) -join "`n"
+$setHomeOut = (& $py -I ..\tools\tv.py 'cmd package set-home-activity --user 0 com.apix.launcher/com.gathin.tvhome.MainActivity' 2>$null) -join "`n"
 $setHomeOk = ($LASTEXITCODE -eq 0 -and $setHomeOut -match 'Success')
 
 $homeQuery = 'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME'
@@ -205,7 +205,7 @@ elseif ($homeNow -notlike 'com.apix.launcher/*') {
 else { Write-Host "Home now resolves to $homeNow" }
 # Optional accessibility services, appended to enabled_accessibility_services without dropping others.
 function Enable-Service([string]$Name) {
-    $svc = "com.apix.launcher/.$Name"
+    $svc = "com.apix.launcher/com.gathin.tvhome.$Name"
     # Through stdin: Windows PowerShell 5.1 drops the inner double quotes from a native argument, and the
     # TV's shell then fails with "no closing quote" while the service stays off.
     # TCL names the op AUTO_START or APP_AUTO_START; without write-settings the grant is lost at the next reboot.
