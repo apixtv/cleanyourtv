@@ -7,10 +7,13 @@ def launcherEnvFile = rootProject.file("../.env")
 if (launcherEnvFile.exists()) {
     launcherEnvFile.withInputStream { launcherEnv.load(it) }
 }
-def launcherSetting = { String envName, String propertyName ->
-    def value = System.getenv(envName)
-    if (value == null || value.trim().isEmpty()) value = launcherEnv.getProperty(propertyName, "")
-    return value == null ? "" : value.trim().replaceAll('^"|"
+def cloudUrl = System.getenv("CLOUD_URL") ?: launcherEnv.getProperty("VITE_SUPABASE_URL", "")
+def cloudKey = System.getenv("CLOUD_ANON_KEY") ?: launcherEnv.getProperty("VITE_SUPABASE_PUBLISHABLE_KEY", "")
+def workerUrl = System.getenv("WORKER_URL") ?: launcherEnv.getProperty("WORKER_URL", "")
+def encryptionSecret = System.getenv("ENCRYPTION_SECRET_KEY") ?: launcherEnv.getProperty("ENCRYPTION_SECRET_KEY", "")
+def signingStore = rootProject.file("ci-release.keystore")
+
+android {
     namespace 'com.gathin.tvhome'
     compileSdk 34
 
@@ -49,70 +52,13 @@ def launcherSetting = { String envName, String propertyName ->
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
+            // Stable key is required for in-place launcher updates across builds.
             signingConfig (signingStore.exists() ? signingConfigs.launcherRelease : signingConfigs.debug)
         }
     }
 
     buildFeatures {
         buildConfig true
-    }
-
-    packagingOptions {
-        resources {
-            // Kotlin metadata pulled in by AndroidX's dependencies. This launcher is plain Java and never reads it;
-            // leaving it out saves about 14 KB of every install.
-            excludes += ['kotlin/**', 'META-INF/*.version', 'META-INF/*.kotlin_module', 'DebugProbesKt.bin']
-        }
-    }
-
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-}
-
-dependencies {
-    implementation 'androidx.recyclerview:recyclerview:1.3.2'
-    implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'
-    // Test only (never in the APK): plain JVM tests for the module card validators, src/test.
-    testImplementation 'junit:junit:4.13.2'
-}
-, '')
-}
-def cloudUrl = launcherSetting("CLOUD_URL", "VITE_SUPABASE_URL")
-def cloudKey = launcherSetting("CLOUD_ANON_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY")
-def workerUrl = launcherSetting("WORKER_URL", "WORKER_URL")
-def encryptionSecret = launcherSetting("ENCRYPTION_SECRET_KEY", "ENCRYPTION_SECRET_KEY")
-def signingStore = rootProject.file("ci-release.keystore")
-
-android {
-    namespace 'com.gathin.tvhome'
-    compileSdk 34
-
-    defaultConfig {
-        // Opt-in identity for firmware with a package-name HOME allowlist.
-        // Xiaomi: docs/devices/xiaomi-mitv-aetp0-dofus.md (com.ts.launcher).
-        // ColorOS TV: docs/devices/oppo-k9-55-oppocnm632.md (com.oneplus.tv.launcher2).
-        applicationId providers.gradleProperty('launcherApplicationId').getOrElse('com.gathin.tvhome')
-        minSdk 26
-        targetSdk 34
-        versionCode 15
-        versionName '3.6'
-        // This sideload build targets Arabic TVs. Keep base English + Arabic in the APK;
-        // every other source translation stays in Git but is excluded to respect the 576 KB budget.
-        resConfigs 'ar'
-    }
-
-    buildTypes {
-        release {
-            // R8 strips and optimises the code (AndroidX included): smaller APK, faster start on a slow TV CPU.
-            minifyEnabled true
-            shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
-            signingConfig signingConfigs.debug
-        }
     }
 
     packagingOptions {
