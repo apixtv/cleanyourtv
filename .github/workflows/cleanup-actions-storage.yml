@@ -35,9 +35,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          mapfile -t artifact_ids < <(
-            gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[].id'
-          )
+          artifact_ids_raw="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[].id')"
+          artifact_ids=()
+          if [[ -n "$artifact_ids_raw" ]]; then
+            while IFS= read -r id; do
+              [[ -n "$id" ]] && artifact_ids+=("$id")
+            done <<< "$artifact_ids_raw"
+          fi
 
           echo "Found ${#artifact_ids[@]} Actions artifacts."
           deleted=0
@@ -58,9 +62,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          mapfile -t cache_ids < <(
-            gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/caches?per_page=100" --jq '.actions_caches[].id'
-          )
+          cache_ids_raw="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/caches?per_page=100" --jq '.actions_caches[].id')"
+          cache_ids=()
+          if [[ -n "$cache_ids_raw" ]]; then
+            while IFS= read -r id; do
+              [[ -n "$id" ]] && cache_ids+=("$id")
+            done <<< "$cache_ids_raw"
+          fi
 
           echo "Found ${#cache_ids[@]} Actions cache entries."
           deleted=0
