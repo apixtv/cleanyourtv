@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: Select DELETE to remove stored Actions artifacts from this repository
+        description: Select DELETE to remove old Actions artifacts, caches, completed run records and logs from this repository
         required: true
         type: choice
         options:
@@ -80,6 +80,35 @@ jobs:
           echo "deleted=$deleted" >> "$GITHUB_OUTPUT"
           echo "Deleted $deleted cache entr(y/ies)."
 
+      - name: Delete completed workflow runs and their logs
+        id: runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          run_ids_raw="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100" --jq '.workflow_runs[] | select(.status == "completed") | .id')"
+          run_ids=()
+          if [[ -n "$run_ids_raw" ]]; then
+            while IFS= read -r id; do
+              [[ -n "$id" ]] || continue
+              # Keep this cleanup run alive until its own summary has been written.
+              [[ "$id" == "$GITHUB_RUN_ID" ]] && continue
+              run_ids+=("$id")
+            done <<< "$run_ids_raw"
+          fi
+
+          echo "Found ${#run_ids[@]} completed workflow run(s) to delete."
+          deleted=0
+          for id in "${run_ids[@]}"; do
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${id}" >/dev/null
+            deleted=$((deleted + 1))
+          done
+
+          echo "deleted=$deleted" >> "$GITHUB_OUTPUT"
+          echo "Deleted $deleted completed workflow run(s) and their logs."
+
       - name: Write cleanup summary
         if: always()
         shell: bash
@@ -90,6 +119,8 @@ jobs:
             echo "- Repository: ${GITHUB_REPOSITORY}"
             echo "- Artifacts deleted: ${{ steps.artifacts.outputs.deleted || 'not completed' }}"
             echo "- Caches deleted: ${{ steps.caches.outputs.deleted || 'not requested or not completed' }}"
+            echo "- Completed workflow runs and logs deleted: ${{ steps.runs.outputs.deleted || 'not completed' }}"
             echo ""
-            echo "This workflow does not delete source files, Git history, workflow run logs, or GitHub Releases."
+            echo "This workflow does not delete source files, Git history, or GitHub Releases."
+            echo "The currently running cleanup job is kept so it can finish and write this summary."
           } >> "$GITHUB_STEP_SUMMARY"
